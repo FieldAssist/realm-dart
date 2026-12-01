@@ -1,3 +1,27 @@
+## 20.2.0-fa.1 (FieldAssist fork, 2026-12-01)
+
+Generator-only port so apps can move to Flutter 3.41+ (Dart 3.11+). The Realm
+runtime and native core are unchanged from 20.2.0.
+
+### Compatibility
+* Requires `analyzer` >=13.0.0 <15.0.0, `build` ^4.0.0, `source_gen` ^4.0.0.
+  Use it once the app is on Flutter 3.41+. On 3.38 and older, flutter_test's
+  pins hold analyzer below 9 whenever `package:test` is in the graph, so stay
+  on upstream 20.2.0 there.
+* Drops the unused `build_resolvers` dependency.
+
+### Internal
+* Ported to the analyzer element model: `enclosingElement3` -> `enclosingElement`,
+  `getElementDeclaration` -> `getFragmentDeclaration`, `isSynthetic` ->
+  `isOriginDeclaration`/`isOriginVariable`, `staticElement` -> `element`,
+  `variable2` -> `variable`, nullable element names.
+* `TypeChecker.fromRuntime` (removed in source_gen 4) -> package-scoped
+  `TypeChecker.typeNamed`.
+* Unnamed constructors have no name offset in the new element model; error
+  spans now point at the constructor's type name, as before.
+* Tests: build_test 3 harness; goldens re-headered for source_gen 4, which writes
+  `// GENERATED CODE` above `// dart format width=80`.
+
 ## 20.2.0 (2025-09-24)
 
 ### Enhancements

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:build/build.dart' show Builder, BuildStep;
 import 'package:build_test/build_test.dart';
 import 'package:dart_style/dart_style.dart';
 import 'package:logging/logging.dart';
@@ -43,16 +44,20 @@ void testCompile(
 
   test(description, () async {
     generate() async {
-      final writer = InMemoryAssetWriter();
-      await testBuilder(
-        generateRealmObjects(),
+      final readerWriter = TestReaderWriter(rootPackage: 'pkg');
+      await readerWriter.testing.loadIsolateSources();
+      final builder = _ErrorCapturingBuilder(generateRealmObjects());
+      final result = await testBuilder(
+        builder,
         {'pkg|$assetName': '$source'},
-        writer: writer,
-        reader: await PackageAssetReader.currentIsolate(),
+        readerWriter: readerWriter,
+        flattenOutput: true,
+        verbose: true,
         onLog: onLog,
       );
+      if (!result.succeeded && builder.error != null) throw builder.error!;
       return _formatter.format(
-        String.fromCharCodes(writer.assets.entries.single.value),
+        result.readerWriter.testing.readString(result.outputs.single),
       );
     }
 
@@ -90,8 +95,9 @@ void testCompileMany(
 
   test(description, () {
     generate() async {
-      final writer = InMemoryAssetWriter();
-      await testBuilder(
+      final readerWriter = TestReaderWriter(rootPackage: 'pkg');
+      await readerWriter.testing.loadIsolateSources();
+      final result = await testBuilder(
         generateRealmObjects(),
         Map<String, Object>.fromEntries(
           inputs.map((x) {
@@ -99,12 +105,10 @@ void testCompileMany(
             return MapEntry(id, source);
           }),
         ),
-        writer: writer,
-        reader: await PackageAssetReader.currentIsolate(),
+        readerWriter: readerWriter,
+        flattenOutput: true,
       );
-      return writer.assets.values.map(
-        (charCodes) => String.fromCharCodes(charCodes),
-      );
+      return result.outputs.map(result.readerWriter.testing.readString);
     }
 
     expect(generate(), matcher);
@@ -115,4 +119,26 @@ final _endOfLine = RegExp(r'\r\n?|\n');
 
 extension StringX on String {
   String normalizeLineEndings() => replaceAll(_endOfLine, '\n');
+}
+
+/// build_test 3 logs builder exceptions instead of rethrowing them, so error
+/// tests capture the original exception here to match on it.
+class _ErrorCapturingBuilder implements Builder {
+  _ErrorCapturingBuilder(this._inner);
+
+  final Builder _inner;
+  Object? error;
+
+  @override
+  Map<String, List<String>> get buildExtensions => _inner.buildExtensions;
+
+  @override
+  Future<void> build(BuildStep buildStep) async {
+    try {
+      await _inner.build(buildStep);
+    } catch (e) {
+      error ??= e;
+      rethrow;
+    }
+  }
 }

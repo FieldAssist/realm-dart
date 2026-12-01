@@ -1,22 +1,16 @@
 // Copyright 2021 MongoDB, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import 'dart:typed_data';
-
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:realm_common/realm_common.dart';
 import 'package:realm_generator/src/pseudo_type.dart';
-import 'package:source_gen/source_gen.dart';
 
 import 'session.dart';
 import 'type_checkers.dart';
 
 extension DartTypeEx on DartType {
-  bool isExactly<T>() => TypeChecker.fromRuntime(T).isExactlyType(this);
-  bool isA<T>() => TypeChecker.fromRuntime(T).isAssignableFromType(this);
-
-  bool get isRealmValue => const TypeChecker.fromRuntime(RealmValue).isAssignableFromType(this);
+  bool get isRealmValue => realmValueChecker.isAssignableFromType(this);
   bool get isRealmCollection => realmCollectionType != RealmCollectionType.none;
   bool get isRealmSet => realmCollectionType == RealmCollectionType.set;
 
@@ -31,7 +25,7 @@ extension DartTypeEx on DartType {
   bool get isRealmModel => realmObjectType != null;
   bool isRealmModelOfType(ObjectType type) => realmObjectType == type;
 
-  bool get isUint8List => isExactly<Uint8List>();
+  bool get isUint8List => uint8ListChecker.isExactlyType(this);
 
   bool get isNullable => session.typeSystem.isNullable(this);
   DartType get asNonNullable => session.typeSystem.promoteToNonNull(this);
@@ -100,15 +94,15 @@ extension DartTypeEx on DartType {
     if (isDartCoreInt) return RealmPropertyType.int;
     if (isDartCoreBool) return RealmPropertyType.bool;
     if (isDartCoreString) return RealmPropertyType.string;
-    if (isExactly<Uint8List>()) return RealmPropertyType.binary;
+    if (isUint8List) return RealmPropertyType.binary;
     if (isRealmValue) return RealmPropertyType.mixed;
-    if (isExactly<DateTime>()) return RealmPropertyType.timestamp;
+    if (dateTimeChecker.isExactlyType(this)) return RealmPropertyType.timestamp;
     if (isDartCoreNum || isDartCoreDouble) return RealmPropertyType.double;
-    if (isA<Decimal128>()) return RealmPropertyType.decimal128;
+    if (decimal128Checker.isAssignableFromType(this)) return RealmPropertyType.decimal128;
     if (isRealmModel) return RealmPropertyType.object;
     if (isDartCoreIterable) return RealmPropertyType.linkingObjects;
-    if (isExactly<ObjectId>()) return RealmPropertyType.objectid;
-    if (isExactly<Uuid>()) return RealmPropertyType.uuid;
+    if (objectIdChecker.isExactlyType(this)) return RealmPropertyType.objectid;
+    if (uuidChecker.isExactlyType(this)) return RealmPropertyType.uuid;
 
     return null;
   }

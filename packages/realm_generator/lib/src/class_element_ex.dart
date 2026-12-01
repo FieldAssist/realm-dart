@@ -56,7 +56,7 @@ extension ClassElementEx on ClassElement {
         return null;
       }
 
-      final modelName = this.name;
+      final modelName = this.name!;
 
       // ensure a valid prefix and suffix is used.
       final prefix = session.prefix;
@@ -109,7 +109,7 @@ extension ClassElementEx on ClassElement {
       }
 
       // Check that no constructor is defined.
-      final explicitCtors = constructors.where((c) => !c.isSynthetic);
+      final explicitCtors = constructors.where((c) => c.isOriginDeclaration);
       if (explicitCtors.isNotEmpty) {
         final ctor = explicitCtors.first;
         throw RealmInvalidGenerationSourceError(

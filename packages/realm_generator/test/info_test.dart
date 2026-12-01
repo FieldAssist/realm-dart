@@ -19,10 +19,20 @@ void main() async {
         return firstLog?.normalizeLineEndings() == infoFile.readAsStringSync().normalizeLineEndings();
       })),
       onLog: (record) {
-        if (firstLog == null && record.loggerName == 'testBuilder') {
-          firstLog = '$record';
+        // build_runner 2.16+ logs builder messages with an empty logger name
+        // under a "  <builder> on <input>:" line. Strip that line, skip
+        // source_gen's "Running <generator>" line, and rebuild the
+        // "[LEVEL] testBuilder: message" shape the goldens use.
+        final envelope = _builderLogEnvelope.firstMatch(record.message);
+        if (firstLog == null && envelope != null) {
+          final message = record.message.substring(envelope.end);
+          if (!message.startsWith('Running ')) {
+            firstLog = '[${record.level.name}] testBuilder: $message';
+          }
         }
       },
     );
   }
 }
+
+final _builderLogEnvelope = RegExp(r'^\s*\S+ on \S+:\n');

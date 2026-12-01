@@ -18,8 +18,8 @@ import 'session.dart';
 import 'type_checkers.dart';
 import 'utils.dart';
 
-ElementDeclarationResult? getDeclarationFromElement(Element element) {
-  return session.resolvedLibrary.getElementDeclaration(element);
+FragmentDeclarationResult? getDeclarationFromElement(Element element) {
+  return session.resolvedLibrary.getFragmentDeclaration(element.firstFragment);
 }
 
 extension on FileSpan {
@@ -47,6 +47,17 @@ extension ElementEx on Element {
     try {
       return spanForElement(this) as FileSpan;
     } catch (_) {}
+    // The analyzer gives an unnamed constructor no name offset, so
+    // spanForElement throws; point at its type name instead.
+    final self = this;
+    if (self is ConstructorElement) {
+      final fragment = self.firstFragment;
+      final offset = fragment.typeNameOffset;
+      final file = self.enclosingElement._shortSpan?.file;
+      if (offset != null && file != null) {
+        return file.span(offset, offset + fragment.typeName!.length);
+      }
+    }
     return null;
   }
 
